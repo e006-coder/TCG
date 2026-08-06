@@ -1,0 +1,18 @@
+[tool.black]
+line-length = 100
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+# E501 (line too long) is left to black, which doesn't wrap comments/strings
+# (this codebase's Japanese docstrings/comments routinely exceed 100 chars).
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# SQLAlchemy 2.0 Mapped["ClassName"] relationships intentionally reference
+# other models by string (forward ref resolved by the ORM registry at
+# configure_mappers() time) without importing them, to avoid circular
+# imports across model files. Ruff can't see that resolution statically.
+"app/models/*.py" = ["F821"]

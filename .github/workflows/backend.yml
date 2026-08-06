@@ -1,0 +1,82 @@
+name: Backend CI
+
+# コード品質の自動保証のみが目的。デプロイは行わない。
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    name: Lint & Test
+    runs-on: ubuntu-latest
+
+    # alembic migration確認・pytestが実DBを必要とするため、docker-compose.ymlと
+    # 同じイメージ・認証情報でPostgresサービスコンテナを起動する。
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: tip_user
+          POSTGRES_PASSWORD: tip_password
+          POSTGRES_DB: tip_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tip_user -d tip_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql+psycopg://tip_user:tip_password@localhost:5432/tip_db
+      REDIS_URL: redis://localhost:6379/0
+      JWT_SECRET_KEY: ci-only-secret-key
+      JWT_ALGORITHM: HS256
+      JWT_EXPIRE_MINUTES: "1440"
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 1. Pythonセットアップ
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: "pip"
+          cache-dependency-path: backend/requirements-dev.txt
+
+      # 2. 依存ライブラリインストール
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      # 3. Alembic migration確認（クリーンなDBに全migrationを適用できることを確認する）
+      - name: Confirm Alembic migrations apply cleanly
+        run: python -m alembic upgrade head
+
+      # pytestがseed済みマスターデータ（marketplaces等）に依存するテストを含むため、
+      # migration確認の直後・pytest実行の前に投入する（判定ロジックはここに追加しない）。
+      - name: Seed initial master data
+        run: python -m seed.seed_data
+
+      # 4. pytest実行
+      - name: Run pytest
+        run: python -m pytest -v
+
+      # 5. ruff
+      - name: Run ruff
+        run: ruff check .
+
+      # 6. black --check
+      - name: Run black --check
+        run: black --check .
+
+      # ここに到達した時点で1〜6の全ステップが成功している（いずれかが失敗すると
+      # ジョブはその時点で停止し、失敗したステップ名がGitHub Actionsのログに
+      # そのまま表示されるため、以降のステップは実行されない）。
+      - name: All checks passed
+        run: echo "All checks passed"

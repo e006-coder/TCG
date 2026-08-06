@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>TIP - ログイン（簡易版）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font-family: -apple-system, "Segoe UI", "Hiragino Sans", sans-serif; background: #EEF1EC; color: #1A2420; margin: 0; padding: 48px 16px; }
+  .box { max-width: 380px; margin: 0 auto; background: #fff; border: 1px solid rgba(26,36,32,0.14); border-radius: 8px; padding: 28px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.note { color: #666; font-size: 13px; margin: 0 0 20px; }
+  label { display: block; font-size: 13px; margin: 14px 0 4px; }
+  input { width: 100%; padding: 8px 10px; border: 1px solid rgba(26,36,32,0.3); border-radius: 5px; font-size: 14px; box-sizing: border-box; }
+  .row { display: flex; gap: 10px; margin-top: 20px; }
+  button { flex: 1; padding: 10px; border-radius: 5px; border: 1px solid #1A2420; background: #1A2420; color: #fff; font-size: 14px; cursor: pointer; }
+  button.secondary { background: #fff; color: #1A2420; }
+  #result { margin-top: 18px; font-size: 13px; white-space: pre-wrap; word-break: break-all; }
+  #result.error { color: #A3382E; }
+  #result.ok { color: #2E7D46; }
+</style>
+</head>
+<body>
+  <div class="box">
+    <h1>TIP ログイン（簡易版）</h1>
+    <p class="note">Next.js未実装のための暫定画面です。email / password で登録・ログインできます。</p>
+
+    <label for="email">メールアドレス</label>
+    <input id="email" type="email" autocomplete="username">
+
+    <label for="password">パスワード</label>
+    <input id="password" type="password" autocomplete="current-password">
+
+    <label for="display_name">表示名（登録時のみ）</label>
+    <input id="display_name" type="text">
+
+    <div class="row">
+      <button id="loginBtn">ログイン</button>
+      <button id="registerBtn" class="secondary">新規登録</button>
+    </div>
+    <div class="row">
+      <button id="meBtn" class="secondary">/auth/me を確認</button>
+    </div>
+
+    <div id="result"></div>
+  </div>
+
+<script>
+const resultEl = document.getElementById("result");
+
+function showResult(obj, isError) {
+  resultEl.textContent = JSON.stringify(obj, null, 2);
+  resultEl.className = isError ? "error" : "ok";
+}
+
+async function callApi(path, body) {
+  const res = await fetch("/api/v1" + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw data;
+  return data;
+}
+
+document.getElementById("registerBtn").addEventListener("click", async () => {
+  try {
+    const data = await callApi("/auth/register", {
+      email: document.getElementById("email").value,
+      password: document.getElementById("password").value,
+      display_name: document.getElementById("display_name").value || null,
+    });
+    localStorage.setItem("tip_token", data.access_token);
+    showResult(data, false);
+  } catch (e) {
+    showResult(e, true);
+  }
+});
+
+document.getElementById("loginBtn").addEventListener("click", async () => {
+  try {
+    const data = await callApi("/auth/login", {
+      email: document.getElementById("email").value,
+      password: document.getElementById("password").value,
+    });
+    localStorage.setItem("tip_token", data.access_token);
+    showResult(data, false);
+  } catch (e) {
+    showResult(e, true);
+  }
+});
+
+document.getElementById("meBtn").addEventListener("click", async () => {
+  const token = localStorage.getItem("tip_token");
+  try {
+    const res = await fetch("/api/v1/auth/me", {
+      headers: { "Authorization": "Bearer " + token },
+    });
+    const data = await res.json();
+    if (!res.ok) throw data;
+    showResult(data, false);
+  } catch (e) {
+    showResult(e, true);
+  }
+});
+</script>
+</body>
+</html>

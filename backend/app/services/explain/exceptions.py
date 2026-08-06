@@ -1,0 +1,2 @@
+class ExplainEngineError(Exception):
+    pass
